@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -144,16 +145,23 @@ def _call_gemini(
     if not api_key:
         raise AIError("GEMINI_API_KEY is not configured.")
 
-    model = urllib.parse.quote(_get_model(), safe="-._")
+    model_name = _get_model()
+    model = urllib.parse.quote(model_name, safe="-._")
     url = f"{GEMINI_API_BASE}/{model}:generateContent"
+    gen_config: dict[str, Any] = {
+        "temperature": temperature,
+        "responseMimeType": "application/json",
+        "responseJsonSchema": schema,
+    }
+    if model_name.startswith("gemini-3"):
+        gen_config["thinkingConfig"] = {
+            "thinkingLevel": "MINIMAL",
+            "includeThoughts": False,
+        }
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": temperature,
-            "responseMimeType": "application/json",
-            "responseJsonSchema": schema,
-        },
+        "generationConfig": gen_config,
     }
     req = urllib.request.Request(
         url,
@@ -165,30 +173,43 @@ def _call_gemini(
         method="POST",
     )
 
-    try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SEC) as resp:
-            resp_body = resp.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:500]
-        logger.error("Gemini HTTP %s: %s", exc.code, err_body)
-        if exc.code == 429:
-            raise RateLimitError("Gemini API rate limit exceeded.") from exc
-        if exc.code == 504:
+    started = time.monotonic()
+    resp_body = ""
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SEC) as resp:
+                resp_body = resp.read().decode("utf-8")
+            break
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:500]
+            logger.error("Gemini model=%s HTTP %s: %s", model_name, exc.code, err_body)
+            if exc.code == 503 and attempt == 0 and (time.monotonic() - started) < 10:
+                time.sleep(0.6)
+                continue
+            if exc.code == 429:
+                raise RateLimitError("Gemini API rate limit exceeded.") from exc
+            if exc.code == 504:
+                raise AITimeoutError("Gemini API request timed out.") from exc
+            raise AIError(f"Gemini API HTTP {exc.code}.") from exc
+        except TimeoutError as exc:
             raise AITimeoutError("Gemini API request timed out.") from exc
-        raise AIError(f"Gemini API HTTP {exc.code}.") from exc
-    except TimeoutError as exc:
-        raise AITimeoutError("Gemini API request timed out.") from exc
-    except urllib.error.URLError as exc:
-        if isinstance(exc.reason, TimeoutError):
-            raise AITimeoutError("Gemini API request timed out.") from exc
-        logger.error("Gemini connection error: %s", exc.reason)
-        raise AIError("Gemini API connection failed.") from exc
+        except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise AITimeoutError("Gemini API request timed out.") from exc
+            logger.error("Gemini model=%s connection error: %s", model_name, exc.reason)
+            raise AIError("Gemini API connection failed.") from exc
+
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    logger.info("Gemini model=%s ok in %dms", model_name, elapsed_ms)
 
     try:
         outer = json.loads(resp_body)
         candidates = outer.get("candidates") or []
         parts = candidates[0]["content"]["parts"]
-        raw_text = parts[0]["text"]
+        raw_text = next(
+            (p["text"] for p in parts if not p.get("thought") and isinstance(p.get("text"), str)),
+            "",
+        )
     except (json.JSONDecodeError, IndexError, KeyError, TypeError) as exc:
         raise AIError("Gemini returned an unexpected response structure.") from exc
 
