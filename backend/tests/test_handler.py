@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import sys
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -211,6 +213,59 @@ class HandlerTests(unittest.TestCase):
                 )
             self.assertEqual(res["statusCode"], status)
             self.assertEqual(json.loads(res["body"])["error"]["code"], code)
+
+    def test_call_gemini_rest_payload_and_errors(self) -> None:
+        fake_response_body = json.dumps(
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "example_es": "Hoy hace buen tiempo en Sevilla.",
+                                            "level": "B1",
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        fake_ctx = mock.MagicMock()
+        fake_ctx.__enter__.return_value.read.return_value = fake_response_body
+
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-key", "GEMINI_MODEL": "gemini-test"}):
+            with mock.patch("urllib.request.urlopen", return_value=fake_ctx) as urlopen_mock:
+                result = translator._call_gemini("sys", "prompt", translator.EXAMPLE_SCHEMA, 0.4)
+
+        self.assertEqual(result["example_es"], "Hoy hace buen tiempo en Sevilla.")
+        sent_req = urlopen_mock.call_args[0][0]
+        self.assertEqual(
+            sent_req.full_url,
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent",
+        )
+        self.assertEqual(sent_req.get_header("X-goog-api-key"), "test-key")
+        sent_payload = json.loads(sent_req.data.decode("utf-8"))
+        self.assertEqual(sent_payload["generationConfig"]["responseMimeType"], "application/json")
+        self.assertEqual(sent_payload["generationConfig"]["responseJsonSchema"], translator.EXAMPLE_SCHEMA)
+
+        http_429 = urllib.error.HTTPError(
+            "https://example.com", 429, "Too Many Requests", {}, io.BytesIO(b"quota")
+        )
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}):
+            with mock.patch("urllib.request.urlopen", side_effect=http_429):
+                with self.assertRaises(translator.RateLimitError):
+                    translator._call_gemini("sys", "prompt", translator.EXAMPLE_SCHEMA, 0.4)
+
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}):
+            with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
+                with self.assertRaises(translator.AITimeoutError):
+                    translator._call_gemini("sys", "prompt", translator.EXAMPLE_SCHEMA, 0.4)
 
 
 if __name__ == "__main__":

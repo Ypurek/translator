@@ -21,7 +21,6 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
       LAMBDA_FUNCTION_NAME: ${{ vars.AWS_LAMBDA_FUNCTION_NAME || 'translator' }}
-      LAMBDA_ARCH: ${{ vars.LAMBDA_ARCH || 'arm64' }}
 
     steps:
       - name: Checkout
@@ -37,27 +36,8 @@ jobs:
 
       - name: Build deployment package
         run: |
-          set -euo pipefail
-          if [ "$LAMBDA_ARCH" = "arm64" ] || [ "$LAMBDA_ARCH" = "arm" ]; then
-            PIP_PLATFORM="manylinux2014_aarch64"
-            PIP_PLATFORM_ALT="manylinux_2_28_aarch64"
-          else
-            PIP_PLATFORM="manylinux2014_x86_64"
-            PIP_PLATFORM_ALT="manylinux_2_28_x86_64"
-          fi
-          rm -rf build function.zip
-          mkdir -p build
-          python -m pip install --upgrade pip
-          python -m pip install \
-            -r backend/requirements.txt \
-            --target build \
-            --platform "$PIP_PLATFORM" \
-            --platform "$PIP_PLATFORM_ALT" \
-            --implementation cp \
-            --python-version 3.14 \
-            --only-binary=:all:
-          cp backend/lambda_function.py backend/translator.py build/
-          (cd build && zip -r9 ../function.zip .)
+          rm -f function.zip
+          zip -j9 function.zip backend/lambda_function.py backend/translator.py
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

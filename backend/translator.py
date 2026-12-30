@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Any
 
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
-REQUEST_TIMEOUT_MS = 25_000
+logger = logging.getLogger(__name__)
 
-_client: Any = None
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+REQUEST_TIMEOUT_SEC = 25
 
 
 class TranslatorError(Exception):
@@ -129,62 +134,64 @@ def _get_model() -> str:
     return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
 
-def _get_client() -> Any:
-    global _client
-    if _client is not None:
-        return _client
-
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise AIError("GEMINI_API_KEY is not configured.")
-
-    from google import genai
-    from google.genai import types
-
-    _client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
-    )
-    return _client
-
-
-def _classify_provider_error(exc: Exception) -> TranslatorError:
-    status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    message = str(exc).lower()
-
-    if status_code == 429 or any(tok in message for tok in ("429", "resource_exhausted", "rate limit", "quota")):
-        return RateLimitError("Gemini API rate limit exceeded.")
-    if isinstance(exc, TimeoutError) or status_code == 504 or any(tok in message for tok in ("timeout", "timed out", "deadline")):
-        return AITimeoutError("Gemini API request timed out.")
-    return AIError("Gemini API request failed.")
-
-
 def _call_gemini(
     system_instruction: str,
     prompt: str,
     schema: dict[str, Any],
     temperature: float,
 ) -> dict[str, Any]:
-    client = _get_client()
-    from google.genai import types
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise AIError("GEMINI_API_KEY is not configured.")
+
+    model = urllib.parse.quote(_get_model(), safe="-._")
+    url = f"{GEMINI_API_BASE}/{model}:generateContent"
+    payload = {
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": temperature,
+            "responseMimeType": "application/json",
+            "responseJsonSchema": schema,
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
 
     try:
-        response = client.models.generate_content(
-            model=_get_model(),
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                response_mime_type="application/json",
-                response_json_schema=schema,
-                temperature=temperature,
-            ),
-        )
-    except TranslatorError:
-        raise
-    except Exception as exc:
-        raise _classify_provider_error(exc) from exc
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SEC) as resp:
+            resp_body = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")[:500]
+        logger.error("Gemini HTTP %s: %s", exc.code, err_body)
+        if exc.code == 429:
+            raise RateLimitError("Gemini API rate limit exceeded.") from exc
+        if exc.code == 504:
+            raise AITimeoutError("Gemini API request timed out.") from exc
+        raise AIError(f"Gemini API HTTP {exc.code}.") from exc
+    except TimeoutError as exc:
+        raise AITimeoutError("Gemini API request timed out.") from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, TimeoutError):
+            raise AITimeoutError("Gemini API request timed out.") from exc
+        logger.error("Gemini connection error: %s", exc.reason)
+        raise AIError("Gemini API connection failed.") from exc
 
-    raw_text = getattr(response, "text", None)
+    try:
+        outer = json.loads(resp_body)
+        candidates = outer.get("candidates") or []
+        parts = candidates[0]["content"]["parts"]
+        raw_text = parts[0]["text"]
+    except (json.JSONDecodeError, IndexError, KeyError, TypeError) as exc:
+        raise AIError("Gemini returned an unexpected response structure.") from exc
+
     if not raw_text or not isinstance(raw_text, str):
         raise AIError("Gemini returned an empty response.")
 
