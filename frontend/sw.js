@@ -1,4 +1,4 @@
-const CACHE_NAME = "ua-es-shell-v1";
+const CACHE_NAME = "ua-es-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",

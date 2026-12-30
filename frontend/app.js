@@ -3,6 +3,14 @@
 
   const TOKEN_KEY = "ua_es_access_token";
   const HISTORY_KEY = "ua_es_chat_history";
+  const THEME_KEY = "ua_es_theme";
+  const DEFAULT_THEME = "gemini-blue";
+  const THEME_META_COLORS = {
+    "gemini-blue": "#05070d",
+    midnight: "#121417",
+    "andalusia-warm": "#f6f2ec",
+    light: "#f4f6fa",
+  };
   const REQUEST_TIMEOUT_MS = 35000;
   const MAX_INPUT_LENGTH = 1000;
   const WORD_PATTERN = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu;
@@ -19,7 +27,16 @@
 
   const els = {
     chatLog: document.getElementById("chat-log"),
+    settingsBtn: document.getElementById("settings-btn"),
     clearBtn: document.getElementById("clear-btn"),
+    settingsOverlay: document.getElementById("settings-overlay"),
+    settingsClose: document.getElementById("settings-close"),
+    themeOptions: Array.from(document.querySelectorAll(".theme-option")),
+    settingsPasswordForm: document.getElementById("settings-password-form"),
+    settingsPassword: document.getElementById("settings-password"),
+    settingsStatus: document.getElementById("settings-status"),
+    settingsResetPassword: document.getElementById("settings-reset-password"),
+    themeMeta: document.querySelector('meta[name="theme-color"]'),
     offlineBanner: document.getElementById("offline-banner"),
     explainBtn: document.getElementById("explain-btn"),
     exampleBtn: document.getElementById("example-btn"),
@@ -247,6 +264,42 @@
     state.messages.push(msg);
     saveHistory();
     renderChat();
+  }
+
+  function applyTheme(themeName) {
+    const valid = Object.prototype.hasOwnProperty.call(THEME_META_COLORS, themeName)
+      ? themeName
+      : DEFAULT_THEME;
+    document.documentElement.setAttribute("data-theme", valid);
+    if (els.themeMeta) {
+      els.themeMeta.setAttribute("content", THEME_META_COLORS[valid]);
+    }
+    for (const btn of els.themeOptions) {
+      btn.setAttribute("aria-checked", String(btn.dataset.themeValue === valid));
+    }
+  }
+
+  function loadTheme() {
+    applyTheme(safeStorageGet(THEME_KEY) || DEFAULT_THEME);
+  }
+
+  function setTheme(themeName) {
+    applyTheme(themeName);
+    const active = document.documentElement.getAttribute("data-theme") || DEFAULT_THEME;
+    safeStorageSet(THEME_KEY, active);
+  }
+
+  function openSettings() {
+    els.settingsStatus.hidden = true;
+    els.settingsStatus.textContent = "";
+    els.settingsPassword.value = "";
+    els.settingsOverlay.hidden = false;
+  }
+
+  function closeSettings() {
+    els.settingsOverlay.hidden = true;
+    els.settingsStatus.hidden = true;
+    els.settingsPassword.value = "";
   }
 
   function showAuthModal(errorText) {
@@ -538,7 +591,40 @@
 
     els.explainBtn.addEventListener("click", handleExplain);
     els.exampleBtn.addEventListener("click", handleExampleClick);
+    els.settingsBtn.addEventListener("click", openSettings);
     els.clearBtn.addEventListener("click", handleClear);
+
+    els.settingsClose.addEventListener("click", closeSettings);
+    els.settingsOverlay.addEventListener("click", (event) => {
+      if (event.target === els.settingsOverlay) {
+        closeSettings();
+      }
+    });
+    for (const btn of els.themeOptions) {
+      btn.addEventListener("click", () => {
+        setTheme(btn.dataset.themeValue || DEFAULT_THEME);
+      });
+    }
+    els.settingsPasswordForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const nextPassword = els.settingsPassword.value;
+      if (!nextPassword) return;
+      safeStorageSet(TOKEN_KEY, nextPassword);
+      els.settingsPassword.value = "";
+      els.settingsStatus.textContent = "Пароль оновлено.";
+      els.settingsStatus.hidden = false;
+    });
+    els.settingsResetPassword.addEventListener("click", () => {
+      safeStorageRemove(TOKEN_KEY);
+      closeSettings();
+      showAuthModal("Пароль скинуто. Введіть новий пароль доступу.");
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !els.settingsOverlay.hidden) {
+        closeSettings();
+      }
+    });
 
     els.selectorCancel.addEventListener("click", closeSelector);
     els.selectorConfirm.addEventListener("click", () => {
@@ -572,6 +658,7 @@
   }
 
   function init() {
+    loadTheme();
     loadHistory();
     bindEvents();
     renderChat();

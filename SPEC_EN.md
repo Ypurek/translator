@@ -141,13 +141,24 @@ Abbreviation definitions used in this document:
 - **FR-44:** If the device is offline, the frontend must show a clear error message in Ukrainian.
 - **FR-45:** The frontend must cancel any request that runs longer than `35` seconds (`AbortController`).
 
+### 3.8. Settings Menu (Password and Background Theme)
+
+- **FR-46:** The top header bar must include a `"Налаштування"` button next to `"Очистити"`, away from the bottom action bar.
+- **FR-47:** When the user clicks `"Налаштування"`, the frontend must open a settings menu.
+- **FR-48 (Replace password):** Inside the settings menu, the user can enter a new password and save it to `ua_es_access_token` in `localStorage`. This action must keep the chat history.
+- **FR-49 (Reset password):** Inside the settings menu, the user can reset the password. This action must delete `ua_es_access_token` from `localStorage`, open the password form, and keep the chat history.
+- **FR-50 (Background theme):** Inside the settings menu, the user can select a background theme for the app.
+- **FR-51:** The frontend must save the selected background theme in `localStorage` under the key `ua_es_theme` and restore it when the app loads.
+- **FR-52 (Default theme):** If `ua_es_theme` is absent in `localStorage`, the frontend must apply a black-to-blue gradient theme. The gradient must be black at the top and blue at the bottom, similar to the Gemini chat menu.
+- **FR-53:** Text and message bubbles must keep clear contrast on each available background theme.
+
 ---
 
 ## 4. Layout
 
 ```text
 +------------------------------------+
-|  UA <-> ES (Andalucia)  [Очистити] |  <- Top header (clear button isolated)
+|  UA <-> ES (Andalucia) [⚙][Очист.] |  <- Top header (settings and clear)
 +------------------------------------+
 |  Chat history (scrollable)         |
 |  [User message]                    |
@@ -375,6 +386,8 @@ ua-es-translator/
 - [ ] `"Приклад"` for one word shows a B1–B2 sentence in Spanish only.
 - [ ] For a phrase, `"Приклад"` opens clickable word chips for one word or a continuous range. After selection, it shows a B1–B2 sentence in Spanish only.
 - [ ] `"Очистити"` sits in the top header away from the bottom buttons, clears the chat in one click, and keeps `ua_es_access_token` in `localStorage`.
+- [ ] The settings menu opens from the top header. In this menu, the user can replace or reset `ua_es_access_token` and keep the chat history.
+- [ ] In the settings menu, the user can select a background theme that saves to `ua_es_theme`. The default theme uses a black-to-blue gradient (black at the top, blue at the bottom).
 - [ ] Android browsers can install the app as a standalone PWA (valid manifest, icons, and Service Worker).
 - [ ] `GEMINI_API_KEY` and `APP_ACCESS_TOKEN` do not appear in the frontend or in Git history.
 - [ ] If you change `GEMINI_MODEL` in the AWS Lambda console, the backend uses the new model with no code deployment.
