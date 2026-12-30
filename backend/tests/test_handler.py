@@ -1,0 +1,225 @@
+"""Unit tests for Lambda handler and translator response shaping."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+import lambda_function  # noqa: E402
+import translator  # noqa: E402
+
+ALLOWED_ORIGIN = "https://example.github.io"
+TEST_TOKEN = "секрет-123"
+
+
+def _make_event(
+    body: dict | str | None = None,
+    *,
+    method: str = "POST",
+    token: str | None = TEST_TOKEN,
+    origin: str = ALLOWED_ORIGIN,
+    b64: bool = False,
+) -> dict:
+    headers: dict[str, str] = {"origin": origin, "content-type": "application/json"}
+    if token is not None:
+        headers["x-app-token"] = token
+
+    raw = ""
+    if isinstance(body, dict):
+        raw = json.dumps(body, ensure_ascii=False)
+    elif isinstance(body, str):
+        raw = body
+    if b64 and raw:
+        raw = base64.b64encode(raw.encode("utf-8")).decode("ascii")
+
+    return {
+        "requestContext": {"http": {"method": method}},
+        "headers": headers,
+        "body": raw,
+        "isBase64Encoded": b64,
+    }
+
+
+class HandlerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.env_patch = mock.patch.dict(
+            os.environ,
+            {
+                "APP_ACCESS_TOKEN": TEST_TOKEN,
+                "ALLOWED_ORIGIN": f"{ALLOWED_ORIGIN},http://localhost:8080",
+                "MAX_INPUT_LENGTH": "100",
+            },
+            clear=False,
+        )
+        self.env_patch.start()
+
+    def tearDown(self) -> None:
+        self.env_patch.stop()
+
+    def test_options_preflight_allows_without_token(self) -> None:
+        event = _make_event(method="OPTIONS", token=None)
+        res = lambda_function.lambda_handler(event, None)
+        self.assertEqual(res["statusCode"], 204)
+        self.assertEqual(res["headers"]["Access-Control-Allow-Origin"], ALLOWED_ORIGIN)
+        self.assertIn("X-App-Token", res["headers"]["Access-Control-Allow-Headers"])
+
+    def test_disallowed_origin_omits_allow_origin_header(self) -> None:
+        event = _make_event(method="OPTIONS", token=None, origin="https://evil.example")
+        res = lambda_function.lambda_handler(event, None)
+        self.assertNotIn("Access-Control-Allow-Origin", res["headers"])
+
+    def test_non_post_returns_405(self) -> None:
+        res = lambda_function.lambda_handler(_make_event(method="GET"), None)
+        self.assertEqual(res["statusCode"], 405)
+
+    def test_missing_server_token_fails_closed(self) -> None:
+        with mock.patch.dict(os.environ, {"APP_ACCESS_TOKEN": ""}):
+            res = lambda_function.lambda_handler(_make_event({"action": "translate", "text": "Привіт"}), None)
+        self.assertEqual(res["statusCode"], 500)
+
+    def test_invalid_or_missing_token_returns_401(self) -> None:
+        for bad_token in (None, "", "wrong"):
+            res = lambda_function.lambda_handler(
+                _make_event({"action": "translate", "text": "Привіт"}, token=bad_token),
+                None,
+            )
+            self.assertEqual(res["statusCode"], 401)
+            body = json.loads(res["body"])
+            self.assertEqual(body["error"]["code"], "UNAUTHORIZED")
+
+    def test_invalid_json_and_action_return_400(self) -> None:
+        res = lambda_function.lambda_handler(_make_event("{broken"), None)
+        self.assertEqual(res["statusCode"], 400)
+        res2 = lambda_function.lambda_handler(_make_event({"action": "unknown"}), None)
+        self.assertEqual(res2["statusCode"], 400)
+
+    def test_empty_and_overlong_input_return_400(self) -> None:
+        res_empty = lambda_function.lambda_handler(_make_event({"action": "translate", "text": "   "}), None)
+        self.assertEqual(res_empty["statusCode"], 400)
+        res_long = lambda_function.lambda_handler(_make_event({"action": "translate", "text": "а" * 101}), None)
+        self.assertEqual(res_long["statusCode"], 400)
+
+    def test_translate_uk_to_es_idiom_and_base64_body(self) -> None:
+        fake_ai = {
+            "supported": True,
+            "source_lang": "uk",
+            "translated_text": "Es como hablar con la pared",
+            "is_idiom": True,
+            "idiom_note": "",
+        }
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            event = _make_event({"action": "translate", "text": "Як об стіну горохом"}, b64=True)
+            res = lambda_function.lambda_handler(event, None)
+
+        self.assertEqual(res["statusCode"], 200)
+        body = json.loads(res["body"])
+        self.assertEqual(body["source_lang"], "uk")
+        self.assertEqual(body["target_lang"], "es")
+        self.assertEqual(body["spanish_text"], "Es como hablar con la pared")
+        self.assertTrue(body["is_idiom"])
+        self.assertIn("Ідіома", body["idiom_note"])
+
+    def test_translate_es_to_uk_preserves_original_spanish_text(self) -> None:
+        fake_ai = {
+            "supported": True,
+            "source_lang": "es",
+            "translated_text": "Не мороч мені голову",
+            "is_idiom": True,
+            "idiom_note": "Ідіома: переклад не буквальний (дослівно: не забирай волосся).",
+        }
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            event = _make_event({"action": "translate", "text": "No me tomes el pelo"})
+            res = lambda_function.lambda_handler(event, None)
+
+        self.assertEqual(res["statusCode"], 200)
+        body = json.loads(res["body"])
+        self.assertEqual(body["target_lang"], "uk")
+        self.assertEqual(body["spanish_text"], "No me tomes el pelo")
+
+    def test_unsupported_language_returns_400(self) -> None:
+        fake_ai = {
+            "supported": False,
+            "source_lang": "other",
+            "translated_text": "",
+            "is_idiom": False,
+            "idiom_note": "",
+        }
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            res = lambda_function.lambda_handler(_make_event({"action": "translate", "text": "こんにちは"}), None)
+        self.assertEqual(res["statusCode"], 400)
+        self.assertEqual(json.loads(res["body"])["error"]["code"], "UNSUPPORTED_LANGUAGE")
+
+    def test_explain_returns_structured_uk_response(self) -> None:
+        fake_ai = {
+            "vocabulary": [
+                {
+                    "term": "tomar el pelo",
+                    "base_form": "tomar el pelo",
+                    "level": "B2",
+                    "meaning_uk": "жартувати, морочити голову",
+                }
+            ],
+            "grammar": [
+                {
+                    "topic": "Imperativo negativo",
+                    "explanation_uk": "Після 'no' вживається Presente de Subjuntivo: 'tomes'.",
+                }
+            ],
+            "summary_uk": "Розмовна іспанська фраза.",
+        }
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            res = lambda_function.lambda_handler(
+                _make_event({"action": "explain", "spanish_text": "No me tomes el pelo"}),
+                None,
+            )
+        self.assertEqual(res["statusCode"], 200)
+        body = json.loads(res["body"])
+        self.assertEqual(body["vocabulary"][0]["level"], "B2")
+        self.assertEqual(body["grammar"][0]["topic"], "Imperativo negativo")
+
+    def test_example_returns_spanish_only(self) -> None:
+        fake_ai = {"example_es": "Esta pared necesita otra mano de pintura.", "level": "B1"}
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai) as patched:
+            res = lambda_function.lambda_handler(
+                _make_event(
+                    {
+                        "action": "example",
+                        "target": "pared",
+                        "context": "Es como hablar con la pared",
+                    }
+                ),
+                None,
+            )
+        self.assertEqual(res["statusCode"], 200)
+        body = json.loads(res["body"])
+        self.assertEqual(set(body.keys()), {"action", "target", "example_es", "level"})
+        self.assertIn("<target>\npared\n</target>", patched.call_args[0][1])
+        self.assertIn("<context>\nEs como hablar con la pared\n</context>", patched.call_args[0][1])
+
+    def test_provider_errors_map_to_http_codes(self) -> None:
+        cases = [
+            (translator.RateLimitError("429"), 429, "RATE_LIMITED"),
+            (translator.AITimeoutError("timeout"), 504, "TIMEOUT"),
+            (translator.AIError("bad"), 502, "AI_ERROR"),
+        ]
+        for exc, status, code in cases:
+            with mock.patch.object(translator, "_call_gemini", side_effect=exc):
+                res = lambda_function.lambda_handler(
+                    _make_event({"action": "translate", "text": "Привіт"}),
+                    None,
+                )
+            self.assertEqual(res["statusCode"], status)
+            self.assertEqual(json.loads(res["body"])["error"]["code"], code)
+
+
+if __name__ == "__main__":
+    unittest.main()
