@@ -9,7 +9,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -20,9 +19,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      AWS_REGION: ${{ vars.AWS_REGION || 'eu-west-3' }}
-      LAMBDA_FUNCTION_NAME: ${{ vars.AWS_LAMBDA_FUNCTION_NAME }}
-      LAMBDA_ARCH: ${{ vars.LAMBDA_ARCH || 'x86_64' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+      LAMBDA_FUNCTION_NAME: ${{ vars.AWS_LAMBDA_FUNCTION_NAME || 'translator' }}
+      LAMBDA_ARCH: ${{ vars.LAMBDA_ARCH || 'arm64' }}
 
     steps:
       - name: Checkout
@@ -39,7 +38,7 @@ jobs:
       - name: Build deployment package
         run: |
           set -euo pipefail
-          if [ "$LAMBDA_ARCH" = "arm64" ]; then
+          if [ "$LAMBDA_ARCH" = "arm64" ] || [ "$LAMBDA_ARCH" = "arm" ]; then
             PIP_PLATFORM="manylinux2014_aarch64"
             PIP_PLATFORM_ALT="manylinux_2_28_aarch64"
           else
@@ -60,11 +59,11 @@ jobs:
           cp backend/lambda_function.py backend/translator.py build/
           (cd build && zip -r9 ../function.zip .)
 
-      - name: Configure AWS credentials (OIDC)
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          # Alternative: replace role-to-assume with aws-access-key-id and aws-secret-access-key secrets.
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Update Lambda function code
