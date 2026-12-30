@@ -34,38 +34,17 @@ def _get_header(headers: dict[str, Any], name: str) -> str:
     return ""
 
 
-def _cors_headers(request_origin: str) -> dict[str, str]:
-    allowed_raw = os.environ.get("ALLOWED_ORIGIN", "").strip()
-    headers = {
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, X-App-Token",
-        "Access-Control-Max-Age": "86400",
-        "Vary": "Origin",
-    }
-    if not allowed_raw:
-        return headers
-
-    allowed = [item.strip().rstrip("/") for item in allowed_raw.split(",") if item.strip()]
-    normalized_origin = request_origin.strip().rstrip("/")
-    if "*" in allowed:
-        headers["Access-Control-Allow-Origin"] = "*"
-    elif normalized_origin and normalized_origin in allowed:
-        headers["Access-Control-Allow-Origin"] = request_origin.strip()
-    return headers
-
-
-def _json_response(status: int, payload: dict[str, Any], request_origin: str) -> dict[str, Any]:
-    headers = {"Content-Type": "application/json; charset=utf-8"}
-    headers.update(_cors_headers(request_origin))
+def _json_response(status: int, payload: dict[str, Any]) -> dict[str, Any]:
+    # CORS headers are managed by AWS Lambda Function URL settings to avoid duplicates.
     return {
         "statusCode": status,
-        "headers": headers,
+        "headers": {"Content-Type": "application/json; charset=utf-8"},
         "body": json.dumps(payload, ensure_ascii=False),
     }
 
 
-def _error_response(status: int, code: str, message: str, request_origin: str) -> dict[str, Any]:
-    return _json_response(status, {"error": {"code": code, "message": message}}, request_origin)
+def _error_response(status: int, code: str, message: str) -> dict[str, Any]:
+    return _json_response(status, {"error": {"code": code, "message": message}})
 
 
 def _get_method(event: dict[str, Any]) -> str:
@@ -109,28 +88,24 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     headers = event.get("headers") or {}
     if not isinstance(headers, dict):
         headers = {}
-    origin = _get_header(headers, "origin")
     method = _get_method(event)
 
-    if method == "OPTIONS":
-        return {"statusCode": 204, "headers": _cors_headers(origin), "body": ""}
-
     if method != "POST":
-        return _error_response(405, "METHOD_NOT_ALLOWED", "Дозволено лише POST-запити.", origin)
+        return _error_response(405, "METHOD_NOT_ALLOWED", "Дозволено лише POST-запити.")
 
     expected_token = os.environ.get("APP_ACCESS_TOKEN", "")
     if not expected_token:
         logger.error("APP_ACCESS_TOKEN environment variable is missing")
-        return _error_response(500, "SERVER_MISCONFIGURED", "Сервер не налаштований.", origin)
+        return _error_response(500, "SERVER_MISCONFIGURED", "Сервер не налаштований.")
 
     provided_token = _get_header(headers, "x-app-token")
     if not hmac.compare_digest(provided_token.encode("utf-8"), expected_token.encode("utf-8")):
-        return _error_response(401, "UNAUTHORIZED", "Невірний пароль доступу.", origin)
+        return _error_response(401, "UNAUTHORIZED", "Невірний пароль доступу.")
 
     try:
         payload = _parse_body(event)
     except ValueError as exc:
-        return _error_response(400, "INVALID_INPUT", str(exc), origin)
+        return _error_response(400, "INVALID_INPUT", str(exc))
 
     action = payload.get("action")
     max_len = _get_max_input_length()
@@ -152,29 +127,26 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 raise ValueError(f"Контекст не може бути довшим за {max_len} символів.")
             result = translator.generate_example(target, ctx_text)
         else:
-            return _error_response(400, "INVALID_INPUT", "Невідома дія запиту.", origin)
+            return _error_response(400, "INVALID_INPUT", "Невідома дія запиту.")
     except ValueError as exc:
-        return _error_response(400, "INVALID_INPUT", str(exc), origin)
+        return _error_response(400, "INVALID_INPUT", str(exc))
     except translator.UnsupportedLanguageError:
         return _error_response(
             400,
             "UNSUPPORTED_LANGUAGE",
             "Підтримуються лише українська та іспанська мови.",
-            origin,
         )
     except translator.RateLimitError:
         return _error_response(
             429,
             "RATE_LIMITED",
             "Перевищено ліміт запитів до ШІ. Спробуйте за хвилину.",
-            origin,
         )
     except translator.AITimeoutError:
         return _error_response(
             504,
             "TIMEOUT",
             "Час очікування відповіді від ШІ вичерпано. Спробуйте ще раз.",
-            origin,
         )
     except translator.AIError:
         logger.exception("AI provider error during action=%s", action)
@@ -182,7 +154,6 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             502,
             "AI_ERROR",
             "Не вдалося отримати коректну відповідь від ШІ. Спробуйте ще раз.",
-            origin,
         )
 
-    return _json_response(200, result, origin)
+    return _json_response(200, result)

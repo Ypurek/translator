@@ -55,7 +55,6 @@ class HandlerTests(unittest.TestCase):
             os.environ,
             {
                 "APP_ACCESS_TOKEN": TEST_TOKEN,
-                "ALLOWED_ORIGIN": f"{ALLOWED_ORIGIN},http://localhost:8080",
                 "MAX_INPUT_LENGTH": "100",
             },
             clear=False,
@@ -65,16 +64,9 @@ class HandlerTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.env_patch.stop()
 
-    def test_options_preflight_allows_without_token(self) -> None:
-        event = _make_event(method="OPTIONS", token=None)
-        res = lambda_function.lambda_handler(event, None)
-        self.assertEqual(res["statusCode"], 204)
-        self.assertEqual(res["headers"]["Access-Control-Allow-Origin"], ALLOWED_ORIGIN)
-        self.assertIn("X-App-Token", res["headers"]["Access-Control-Allow-Headers"])
-
-    def test_disallowed_origin_omits_allow_origin_header(self) -> None:
-        event = _make_event(method="OPTIONS", token=None, origin="https://evil.example")
-        res = lambda_function.lambda_handler(event, None)
+    def test_response_omits_duplicate_cors_headers(self) -> None:
+        res = lambda_function.lambda_handler(_make_event(method="GET"), None)
+        self.assertEqual(res["statusCode"], 405)
         self.assertNotIn("Access-Control-Allow-Origin", res["headers"])
 
     def test_non_post_returns_405(self) -> None:
