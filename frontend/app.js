@@ -4,9 +4,10 @@
   const TOKEN_KEY = "ua_es_access_token";
   const HISTORY_KEY = "ua_es_chat_history";
   const THEME_KEY = "ua_es_theme";
+  const SEND_BUTTON_KEY = "ua_es_send_button";
   const DEFAULT_THEME = "gemini-blue";
   const THEME_META_COLORS = {
-    "gemini-blue": "#05070d",
+    "gemini-blue": "#0a0c12",
     midnight: "#121417",
     "andalusia-warm": "#f6f2ec",
     light: "#f4f6fa",
@@ -32,6 +33,7 @@
     settingsOverlay: document.getElementById("settings-overlay"),
     settingsClose: document.getElementById("settings-close"),
     themeOptions: Array.from(document.querySelectorAll(".theme-option")),
+    settingsSendButton: document.getElementById("settings-send-button"),
     settingsPasswordForm: document.getElementById("settings-password-form"),
     settingsPassword: document.getElementById("settings-password"),
     settingsStatus: document.getElementById("settings-status"),
@@ -287,6 +289,11 @@
     applyTheme(themeName);
     const active = document.documentElement.getAttribute("data-theme") || DEFAULT_THEME;
     safeStorageSet(THEME_KEY, active);
+  }
+
+  function applySendButton(visible) {
+    els.sendBtn.hidden = !visible;
+    els.settingsSendButton.checked = visible;
   }
 
   function openSettings() {
@@ -605,6 +612,11 @@
         setTheme(btn.dataset.themeValue || DEFAULT_THEME);
       });
     }
+    els.settingsSendButton.addEventListener("change", () => {
+      const visible = els.settingsSendButton.checked;
+      applySendButton(visible);
+      safeStorageSet(SEND_BUTTON_KEY, String(visible));
+    });
     els.settingsPasswordForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const nextPassword = els.settingsPassword.value;
@@ -659,6 +671,7 @@
 
   function init() {
     loadTheme();
+    applySendButton(safeStorageGet(SEND_BUTTON_KEY) === "true");
     loadHistory();
     bindEvents();
     renderChat();

@@ -1,7 +1,7 @@
 :root,
 :root[data-theme="gemini-blue"] {
-  --bg: #05070d;
-  --bg-image: linear-gradient(180deg, #05070d 0%, #091329 52%, #133978 100%);
+  --bg: #0a0c12;
+  --bg-image: radial-gradient(ellipse 75% 60% at 48% 66%, #1a2b69 0%, #15224f 38%, #0c1228 72%, #0a0c12 100%);
   --surface: rgba(11, 18, 34, 0.84);
   --surface-solid: #0d1629;
   --surface-muted: rgba(24, 39, 68, 0.85);
@@ -164,27 +164,15 @@ body {
 
 .btn-header,
 .btn-clear {
-  white-space: nowrap;
-}
-
-@media (max-width: 420px) {
-  .btn-header,
-  .btn-clear {
-    padding: 6px 10px;
-    font-size: 0.82rem;
-  }
-}
-
-.btn-header {
-  min-height: 40px;
-  padding: 8px 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
   color: var(--text);
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
   cursor: pointer;
 }
 
@@ -216,19 +204,6 @@ body {
   margin: 0;
   font-size: 0.78rem;
   color: var(--text-muted);
-}
-
-.btn-clear {
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .btn-clear:hover,
@@ -559,6 +534,10 @@ body {
   color: #fff;
 }
 
+.btn-send svg {
+  display: block;
+}
+
 .btn-send:hover:not(:disabled),
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -715,7 +694,7 @@ body {
 }
 
 .swatch-gemini {
-  background: linear-gradient(180deg, #05070d 0%, #133978 100%);
+  background: radial-gradient(circle at 50% 65%, #1a2b69 0%, #0a0c12 85%);
 }
 
 .swatch-midnight {
@@ -730,6 +709,22 @@ body {
 .swatch-light {
   background: linear-gradient(135deg, #ffffff 50%, #2f65d0 50%);
   border-color: rgba(24, 28, 36, 0.15);
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.settings-toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .settings-password-form {

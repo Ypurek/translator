@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#05070d" />
+    <meta name="theme-color" content="#0a0c12" />
     <meta name="description" content="Чат-перекладач Українська ↔ Іспанська (Андалусія) з поясненнями та прикладами B1–B2." />
     <title>UA ↔ ES Перекладач</title>
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -23,10 +23,19 @@
         </div>
         <div class="header-actions">
           <button id="settings-btn" type="button" class="btn-header" aria-label="Налаштування" title="Налаштування">
-            Налаштування
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
           </button>
-          <button id="clear-btn" type="button" class="btn-clear" aria-label="Очистити чат">
-            Очистити
+          <button id="clear-btn" type="button" class="btn-clear" aria-label="Очистити чат" title="Очистити чат">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g transform="rotate(45 12 12)">
+                <path d="M12 8V0" stroke-width="3" />
+                <path d="M5 22V11a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v11" />
+                <path d="M5 22l3-4h8l3 4z" />
+              </g>
+            </svg>
           </button>
         </div>
       </header>
@@ -61,10 +70,15 @@
             id="message-input"
             rows="1"
             maxlength="1000"
+            enterkeyhint="send"
             placeholder="Напишіть українською або іспанською..."
             aria-label="Текст для перекладу"
           ></textarea>
-          <button id="send-btn" type="submit" class="btn-send" disabled>Надіслати</button>
+          <button id="send-btn" type="submit" class="btn-send" aria-label="Надіслати" title="Надіслати" hidden disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M7 4.5v15l12-7.5z" />
+            </svg>
+          </button>
         </form>
       </footer>
     </div>
@@ -98,6 +112,14 @@
               <span>Світла</span>
             </button>
           </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="input-label">
+          <h3 id="input-label">Введення</h3>
+          <label class="settings-toggle">
+            <input id="settings-send-button" type="checkbox" />
+            <span>Показувати кнопку «Надіслати»</span>
+          </label>
         </section>
 
         <section class="settings-section" aria-labelledby="password-label">
