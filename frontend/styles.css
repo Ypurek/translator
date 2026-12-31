@@ -729,8 +729,20 @@ body {
 
 .settings-password-form {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+.settings-password-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-save {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  padding: 0;
 }
 
 .settings-status {
@@ -741,24 +753,6 @@ body {
 
 .settings-status[hidden] {
   display: none;
-}
-
-.btn-danger-outline {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--error-border);
-  border-radius: 14px;
-  background: transparent;
-  color: var(--error-text);
-  font: inherit;
-  font-size: 0.94rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn-danger-outline:hover,
-.btn-danger-outline:focus-visible {
-  background: var(--error-bg);
 }
 
 .auth-error {

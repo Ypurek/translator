@@ -125,22 +125,25 @@
         <section class="settings-section" aria-labelledby="password-label">
           <h3 id="password-label">Пароль доступу</h3>
           <form id="settings-password-form" class="settings-password-form">
-            <label class="sr-only" for="settings-password">Новий пароль</label>
+            <label class="sr-only" for="settings-password">Пароль доступу</label>
             <input
               id="settings-password"
               type="text"
               autocomplete="off"
               autocapitalize="none"
               spellcheck="false"
-              placeholder="Новий пароль"
+              placeholder="Пароль"
               required
             />
-            <button type="submit" class="btn-primary btn-block">Замінити пароль</button>
+            <button type="submit" class="btn-primary btn-save" aria-label="Зберегти пароль" title="Зберегти пароль">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+                <path d="M7 3v5h8V3" />
+                <path d="M7 21v-8h10v8" />
+              </svg>
+            </button>
           </form>
           <p id="settings-status" class="settings-status" role="status" hidden></p>
-          <button id="settings-reset-password" type="button" class="btn-danger-outline btn-block">
-            Скинути пароль
-          </button>
         </section>
       </div>
     </div>

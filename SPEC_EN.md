@@ -145,8 +145,8 @@ Abbreviation definitions used in this document:
 
 - **FR-46:** The top header bar must include a `"Налаштування"` button (gear icon) next to `"Очистити"` (dustpan icon), away from the bottom action bar.
 - **FR-47:** When the user clicks `"Налаштування"`, the frontend must open a settings menu.
-- **FR-48 (Replace password):** Inside the settings menu, the user can enter a new password and save it to `ua_es_access_token` in `localStorage`. This action must keep the chat history.
-- **FR-49 (Reset password):** Inside the settings menu, the user can reset the password. This action must delete `ua_es_access_token` from `localStorage`, open the password form, and keep the chat history.
+- **FR-48 (Replace password):** Inside the settings menu, the password field must show the current saved password. The user can change it and save it to `ua_es_access_token` in `localStorage` with the floppy disk button next to the field. This action must keep the chat history.
+- **FR-49:** *(Removed. There is no password reset button. Use FR-48 to replace the password.)*
 - **FR-50 (Background theme):** Inside the settings menu, the user can select a background theme for the app.
 - **FR-51:** The frontend must save the selected background theme in `localStorage` under the key `ua_es_theme` and restore it when the app loads.
 - **FR-52 (Default theme):** If `ua_es_theme` is absent in `localStorage`, the frontend must apply a black-to-blue gradient theme. The gradient must have near-black edges and a soft blue glow slightly below the center, similar to the Gemini chat menu.
@@ -387,7 +387,7 @@ ua-es-translator/
 - [ ] `"Приклад"` for one word shows a B1–B2 sentence in Spanish only.
 - [ ] For a phrase, `"Приклад"` opens clickable word chips for one word or a continuous range. After selection, it shows a B1–B2 sentence in Spanish only.
 - [ ] `"Очистити"` sits in the top header away from the bottom buttons, clears the chat in one click, and keeps `ua_es_access_token` in `localStorage`.
-- [ ] The settings menu opens from the top header. In this menu, the user can replace or reset `ua_es_access_token` and keep the chat history.
+- [ ] The settings menu opens from the top header. This menu shows the current password. The user can replace `ua_es_access_token` and keep the chat history.
 - [ ] In the settings menu, the user can select a background theme that saves to `ua_es_theme`. The default theme uses a black-to-blue gradient (dark edges, blue glow slightly below the center).
 - [ ] The `Enter` key sends the text. The `"Надіслати"` button is hidden by default, and the user can show it in the settings menu (`ua_es_send_button`).
 - [ ] Android browsers can install the app as a standalone PWA (valid manifest, icons, and Service Worker).

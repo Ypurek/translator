@@ -37,7 +37,6 @@
     settingsPasswordForm: document.getElementById("settings-password-form"),
     settingsPassword: document.getElementById("settings-password"),
     settingsStatus: document.getElementById("settings-status"),
-    settingsResetPassword: document.getElementById("settings-reset-password"),
     themeMeta: document.querySelector('meta[name="theme-color"]'),
     offlineBanner: document.getElementById("offline-banner"),
     explainBtn: document.getElementById("explain-btn"),
@@ -299,7 +298,7 @@
   function openSettings() {
     els.settingsStatus.hidden = true;
     els.settingsStatus.textContent = "";
-    els.settingsPassword.value = "";
+    els.settingsPassword.value = safeStorageGet(TOKEN_KEY) || "";
     els.settingsOverlay.hidden = false;
   }
 
@@ -622,14 +621,8 @@
       const nextPassword = els.settingsPassword.value;
       if (!nextPassword) return;
       safeStorageSet(TOKEN_KEY, nextPassword);
-      els.settingsPassword.value = "";
       els.settingsStatus.textContent = "Пароль оновлено.";
       els.settingsStatus.hidden = false;
-    });
-    els.settingsResetPassword.addEventListener("click", () => {
-      safeStorageRemove(TOKEN_KEY);
-      closeSettings();
-      showAuthModal("Пароль скинуто. Введіть новий пароль доступу.");
     });
 
     document.addEventListener("keydown", (event) => {
