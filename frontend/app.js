@@ -178,13 +178,11 @@
     const article = el("article", "msg msg-bot");
 
     if (msg.type === "translate") {
-      const meta = el("div", "msg-meta");
-      const dir = msg.source_lang === "uk" ? "UK → ES" : "ES → UK";
-      meta.appendChild(el("span", "", dir));
       if (msg.is_idiom) {
+        const meta = el("div", "msg-meta");
         meta.appendChild(el("span", "badge", "Ідіома"));
+        article.appendChild(meta);
       }
-      article.appendChild(meta);
       article.appendChild(appendText(el("div", "msg-main"), msg.translated_text, msg));
       if (msg.is_idiom && msg.idiom_note) {
         article.appendChild(el("div", "idiom-note", msg.idiom_note));

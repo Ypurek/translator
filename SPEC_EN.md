@@ -150,7 +150,7 @@ Abbreviation definitions used in this document:
 - **FR-49:** *(Removed. There is no password reset button. Use FR-48 to replace the password.)*
 - **FR-50 (Background theme):** Inside the settings menu, the user can select a background theme for the app.
 - **FR-51:** The frontend must save the selected background theme in `localStorage` under the key `ua_es_theme` and restore it when the app loads.
-- **FR-52 (Default theme):** If `ua_es_theme` is absent in `localStorage`, the frontend must apply a black-to-blue gradient theme. The gradient must have near-black edges and a soft blue glow slightly below the center, similar to the Gemini chat menu.
+- **FR-52 (Default theme):** If `ua_es_theme` is absent in `localStorage`, the frontend must apply a black-to-blue gradient theme. The gradient must be linear, black at the top and blue at the bottom.
 - **FR-53:** Text and message bubbles must keep clear contrast on each available background theme.
 - **FR-54 (Send button):** Inside the settings menu, the user can show the `"Надіслати"` button (play triangle icon) next to the text input. The button is hidden by default. The frontend must save the selection in `localStorage` under the key `ua_es_send_button`.
 
@@ -435,7 +435,7 @@ ua-es-translator/
 - [ ] For a phrase, `"Приклад"` opens clickable word chips for one word or a continuous range. After selection, it shows a B1–B2 sentence in Spanish only.
 - [ ] `"Очистити"` sits in the top header away from the bottom buttons, clears the chat in one click, and keeps `ua_es_access_token` in `localStorage`.
 - [ ] The settings menu opens from the top header. This menu shows the current password. The user can replace `ua_es_access_token` and keep the chat history.
-- [ ] In the settings menu, the user can select a background theme that saves to `ua_es_theme`. The default theme uses a black-to-blue gradient (dark edges, blue glow slightly below the center).
+- [ ] In the settings menu, the user can select a background theme that saves to `ua_es_theme`. The default theme uses a black-to-blue gradient (linear, black at the top, blue at the bottom).
 - [ ] The `Enter` key sends the text. The `"Надіслати"` button is hidden by default, and the user can show it in the settings menu (`ua_es_send_button`).
 - [ ] A single noun shows its article and gender. For Spanish input, the user message is updated.
 - [ ] A single verb shows a conjugation icon. The menu shows only the tenses selected in the settings menu (`ua_es_tenses`), and a selected tense adds a table of forms.

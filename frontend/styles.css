@@ -1,7 +1,7 @@
 :root,
 :root[data-theme="gemini-blue"] {
   --bg: #0a0c12;
-  --bg-image: radial-gradient(ellipse 75% 60% at 48% 66%, #1a2b69 0%, #15224f 38%, #0c1228 72%, #0a0c12 100%);
+  --bg-image: linear-gradient(180deg, #0a0c12 0%, #1a2b69 100%);
   --surface: rgba(11, 18, 34, 0.84);
   --surface-solid: #0d1629;
   --surface-muted: rgba(24, 39, 68, 0.85);
@@ -749,7 +749,7 @@ body {
 }
 
 .swatch-gemini {
-  background: radial-gradient(circle at 50% 65%, #1a2b69 0%, #0a0c12 85%);
+  background: linear-gradient(180deg, #0a0c12 0%, #1a2b69 100%);
 }
 
 .swatch-midnight {
