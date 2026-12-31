@@ -5,6 +5,19 @@
   const HISTORY_KEY = "ua_es_chat_history";
   const THEME_KEY = "ua_es_theme";
   const SEND_BUTTON_KEY = "ua_es_send_button";
+  const TENSES_KEY = "ua_es_tenses";
+  // Keys match TENSES in backend/translator.py.
+  const TENSES = {
+    presente: "Presente de indicativo",
+    preterito: "Pretérito indefinido",
+    imperfecto: "Pretérito imperfecto",
+    futuro: "Futuro simple",
+    subjuntivo: "Subjuntivo (presente y pasado)",
+    imperativo: "Imperativo (afirmativo y negativo)",
+  };
+  const GENDER_LABELS = { m: "чол. рід", f: "жін. рід", mf: "чол./жін. рід" };
+  const CONJUGATE_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2" /><path d="M7 12h12M7 12c5 0 4-7 9-7h3M7 12c5 0 4 7 9 7h3" /></svg>';
   const DEFAULT_THEME = "gemini-blue";
   const THEME_META_COLORS = {
     "gemini-blue": "#0a0c12",
@@ -20,6 +33,7 @@
     messages: [],
     lastSpanishText: "",
     isLoading: false,
+    tenses: Object.keys(TENSES),
     selectorTokens: [],
     selectorAnchor: null,
     selectorStart: null,
@@ -34,6 +48,7 @@
     settingsClose: document.getElementById("settings-close"),
     themeOptions: Array.from(document.querySelectorAll(".theme-option")),
     settingsSendButton: document.getElementById("settings-send-button"),
+    settingsTenses: document.getElementById("settings-tenses"),
     settingsPasswordForm: document.getElementById("settings-password-form"),
     settingsPassword: document.getElementById("settings-password"),
     settingsStatus: document.getElementById("settings-status"),
@@ -49,6 +64,10 @@
     selectorPreview: document.getElementById("selector-preview"),
     selectorConfirm: document.getElementById("selector-confirm"),
     selectorCancel: document.getElementById("selector-cancel"),
+    tensePanel: document.getElementById("tense-panel"),
+    tenseTitle: document.getElementById("tense-title"),
+    tenseChips: document.getElementById("tense-chips"),
+    tenseCancel: document.getElementById("tense-cancel"),
     authOverlay: document.getElementById("auth-overlay"),
     authForm: document.getElementById("auth-form"),
     authPassword: document.getElementById("auth-password"),
@@ -124,9 +143,32 @@
     return node;
   }
 
+  // Fills node with text; a noun gets its article and gender, a verb gets the conjugation button.
+  function appendText(node, text, msg) {
+    if (msg.noun) {
+      const { article, word, gender } = msg.noun;
+      node.appendChild(el("span", `article article-${gender}`, article));
+      node.appendChild(document.createTextNode(` ${word} `));
+      node.appendChild(el("span", "gender-label", GENDER_LABELS[gender]));
+      return node;
+    }
+    node.appendChild(document.createTextNode(text));
+    if (msg.verb && state.tenses.length > 0) {
+      const btn = el("button", "btn-conjugate");
+      btn.type = "button";
+      btn.title = `Дієвідмінювання: ${msg.verb}`;
+      btn.setAttribute("aria-label", btn.title);
+      btn.innerHTML = CONJUGATE_ICON;
+      btn.disabled = state.isLoading;
+      btn.addEventListener("click", () => openTensePanel(msg.verb));
+      node.appendChild(btn);
+    }
+    return node;
+  }
+
   function renderMessage(msg) {
     if (msg.type === "user") {
-      return el("article", "msg msg-user", msg.text);
+      return appendText(el("article", "msg msg-user"), msg.text, msg);
     }
 
     if (msg.type === "error") {
@@ -143,7 +185,7 @@
         meta.appendChild(el("span", "badge", "Ідіома"));
       }
       article.appendChild(meta);
-      article.appendChild(el("div", "msg-main", msg.translated_text));
+      article.appendChild(appendText(el("div", "msg-main"), msg.translated_text, msg));
       if (msg.is_idiom && msg.idiom_note) {
         article.appendChild(el("div", "idiom-note", msg.idiom_note));
       }
@@ -212,7 +254,37 @@
       return article;
     }
 
+    if (msg.type === "conjugate") {
+      const meta = el("div", "msg-meta");
+      meta.appendChild(el("span", "", "Дієвідмінювання"));
+      article.appendChild(meta);
+      article.appendChild(el("div", "msg-main", msg.verb));
+      for (const section of msg.sections) {
+        const block = el("div", "explain-block");
+        block.appendChild(el("h3", "", section.title));
+        const table = el("table", "conjugation");
+        for (const form of section.forms) {
+          const row = table.insertRow();
+          const person = el("th", "", form.person);
+          person.scope = "row";
+          row.append(person, el("td", "explain-term", form.es), el("td", "", form.uk));
+        }
+        block.appendChild(table);
+        article.appendChild(block);
+      }
+      return article;
+    }
+
     return el("article", "msg msg-bot", msg.text || "");
+  }
+
+  // Shows the newest request with its response; a long response starts from its top.
+  function scrollToLatest() {
+    let anchor = els.chatLog.lastElementChild;
+    if (anchor.previousElementSibling?.matches(".msg-user")) {
+      anchor = anchor.previousElementSibling;
+    }
+    els.chatLog.scrollTop = anchor.offsetTop - els.chatLog.offsetTop - 12;
   }
 
   function renderChat() {
@@ -242,7 +314,7 @@
       els.chatLog.appendChild(loader);
     }
 
-    els.chatLog.scrollTop = els.chatLog.scrollHeight;
+    scrollToLatest();
   }
 
   function updateControls() {
@@ -295,6 +367,48 @@
     els.settingsSendButton.checked = visible;
   }
 
+  function loadTenses() {
+    try {
+      const saved = JSON.parse(safeStorageGet(TENSES_KEY));
+      if (Array.isArray(saved)) {
+        state.tenses = Object.keys(TENSES).filter((key) => saved.includes(key));
+      }
+    } catch {
+      // Keep all tenses when the saved value is broken.
+    }
+    for (const [key, label] of Object.entries(TENSES)) {
+      const row = el("label", "settings-toggle");
+      const box = el("input");
+      box.type = "checkbox";
+      box.value = key;
+      box.checked = state.tenses.includes(key);
+      row.append(box, el("span", "", label));
+      els.settingsTenses.appendChild(row);
+    }
+  }
+
+  function saveTenses() {
+    state.tenses = Array.from(els.settingsTenses.querySelectorAll("input:checked"), (box) => box.value);
+    safeStorageSet(TENSES_KEY, JSON.stringify(state.tenses));
+    els.tensePanel.hidden = true;
+    renderChat();
+  }
+
+  function openTensePanel(verb) {
+    closeSelector();
+    els.tenseTitle.textContent = `Оберіть час для «${verb}»:`;
+    els.tenseChips.replaceChildren(
+      ...state.tenses.map((tense) => {
+        const btn = el("button", "word-chip", TENSES[tense]);
+        btn.type = "button";
+        btn.addEventListener("click", () => requestConjugation(verb, tense));
+        return btn;
+      })
+    );
+    els.tensePanel.hidden = false;
+    els.tenseChips.firstElementChild.focus();
+  }
+
   function openSettings() {
     els.settingsStatus.hidden = true;
     els.settingsStatus.textContent = "";
@@ -335,6 +449,7 @@
     els.selectorPreview.textContent = "";
     els.selectorConfirm.disabled = true;
     els.selectorPanel.hidden = true;
+    els.tensePanel.hidden = true;
   }
 
   function renderSelectorChips() {
@@ -396,6 +511,7 @@
     state.selectorStart = null;
     state.selectorEnd = null;
     renderSelectorChips();
+    els.tensePanel.hidden = true;
     els.selectorPanel.hidden = false;
   }
 
@@ -493,7 +609,8 @@
     }
 
     closeSelector();
-    pushMessage({ type: "user", text });
+    const userMessage = { type: "user", text };
+    pushMessage(userMessage);
     els.messageInput.value = "";
     autoResizeInput();
     updateControls();
@@ -509,8 +626,13 @@
         if (typeof data.spanish_text === "string" && data.spanish_text.trim()) {
           state.lastSpanishText = data.spanish_text.trim();
         }
+        // The article and the conjugation button belong next to the Spanish text.
+        const wordInfo = { noun: data.noun || null, verb: data.verb || null };
+        const spanishIsInput = data.source_lang === "es";
+        if (spanishIsInput) Object.assign(userMessage, wordInfo);
         pushMessage({
           type: "translate",
+          ...(spanishIsInput ? {} : wordInfo),
           source_lang: data.source_lang,
           target_lang: data.target_lang,
           translated_text: data.translated_text,
@@ -559,6 +681,19 @@
         target: data.target || target,
         example_es: data.example_es || "",
         level: data.level || "",
+      });
+    });
+  }
+
+  async function requestConjugation(verb, tense) {
+    closeSelector();
+    await runAction(async () => {
+      const data = await callApi({ action: "conjugate", verb, tense });
+      if (!data) return;
+      pushMessage({
+        type: "conjugate",
+        verb: data.verb || verb,
+        sections: Array.isArray(data.sections) ? data.sections : [],
       });
     });
   }
@@ -616,6 +751,7 @@
       applySendButton(visible);
       safeStorageSet(SEND_BUTTON_KEY, String(visible));
     });
+    els.settingsTenses.addEventListener("change", saveTenses);
     els.settingsPasswordForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const nextPassword = els.settingsPassword.value;
@@ -632,6 +768,7 @@
     });
 
     els.selectorCancel.addEventListener("click", closeSelector);
+    els.tenseCancel.addEventListener("click", closeSelector);
     els.selectorConfirm.addEventListener("click", () => {
       if (state.selectorStart === null || state.selectorEnd === null) return;
       const target = state.selectorTokens.slice(state.selectorStart, state.selectorEnd + 1).join(" ");
@@ -648,6 +785,10 @@
       hideAuthModal();
     });
 
+    // The on-screen keyboard shrinks the chat, so keep the latest messages in view.
+    window.addEventListener("resize", () => {
+      if (document.activeElement === els.messageInput) scrollToLatest();
+    });
     window.addEventListener("online", updateControls);
     window.addEventListener("offline", updateControls);
   }
@@ -665,6 +806,7 @@
   function init() {
     loadTheme();
     applySendButton(safeStorageGet(SEND_BUTTON_KEY) === "true");
+    loadTenses();
     loadHistory();
     bindEvents();
     renderChat();

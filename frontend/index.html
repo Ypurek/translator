@@ -2,7 +2,7 @@
 <html lang="uk" data-theme="gemini-blue">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0a0c12" />
     <meta name="description" content="Чат-перекладач Українська ↔ Іспанська (Андалусія) з поясненнями та прикладами B1–B2." />
     <title>UA ↔ ES Перекладач</title>
@@ -15,11 +15,8 @@
     <div class="app">
       <header class="app-header">
         <div class="brand">
-          <img src="./icons/icon-192.png" alt="" class="brand-icon" width="32" height="32" />
-          <div class="brand-text">
-            <h1>UA ↔ ES</h1>
-            <p class="subtitle">Andalucía</p>
-          </div>
+          <img src="./icons/icon-192.png" alt="" class="brand-icon" width="40" height="40" />
+          <h1 class="sr-only">UA ↔ ES Перекладач</h1>
         </div>
         <div class="header-actions">
           <button id="settings-btn" type="button" class="btn-header" aria-label="Налаштування" title="Налаштування">
@@ -60,6 +57,14 @@
         </div>
       </section>
 
+      <section id="tense-panel" class="selector-panel" aria-labelledby="tense-title" hidden>
+        <span id="tense-title" class="selector-title"></span>
+        <div id="tense-chips" class="selector-chips"></div>
+        <div class="selector-actions">
+          <button id="tense-cancel" type="button" class="btn-secondary">Скасувати</button>
+        </div>
+      </section>
+
       <footer class="composer">
         <div class="action-row">
           <button id="explain-btn" type="button" class="btn-action" disabled>Пояснити</button>
@@ -71,7 +76,7 @@
             rows="1"
             maxlength="1000"
             enterkeyhint="send"
-            placeholder="Напишіть українською або іспанською..."
+            placeholder="..."
             aria-label="Текст для перекладу"
           ></textarea>
           <button id="send-btn" type="submit" class="btn-send" aria-label="Надіслати" title="Надіслати" hidden disabled>
@@ -120,6 +125,11 @@
             <input id="settings-send-button" type="checkbox" />
             <span>Показувати кнопку «Надіслати»</span>
           </label>
+        </section>
+
+        <section class="settings-section" aria-labelledby="tenses-label">
+          <h3 id="tenses-label">Часи в меню дієслів</h3>
+          <div id="settings-tenses"></div>
         </section>
 
         <section class="settings-section" aria-labelledby="password-label">

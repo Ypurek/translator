@@ -189,21 +189,8 @@ body {
 }
 
 .brand-icon {
-  border-radius: 8px;
+  border-radius: 10px;
   display: block;
-}
-
-.brand-text h1 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.subtitle {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-muted);
 }
 
 .btn-clear:hover,
@@ -305,6 +292,68 @@ body {
 
 .msg-main {
   font-size: 1.02rem;
+}
+
+.article {
+  padding: 1px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  background: #4a5568;
+  color: #fff;
+  font-weight: 700;
+}
+
+.article-m {
+  background: #1d5fc4;
+}
+
+.article-f {
+  background: #b02a72;
+}
+
+.gender-label {
+  margin-left: 4px;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.btn-conjugate {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -4px -6px 8px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.btn-conjugate:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.conjugation {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.conjugation th,
+.conjugation td {
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.conjugation th {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .idiom-note {
@@ -422,6 +471,10 @@ body {
   gap: 8px;
   max-height: 150px;
   overflow-y: auto;
+}
+
+#tense-chips {
+  max-height: 30dvh;
 }
 
 .word-chip {
@@ -617,6 +670,8 @@ body {
 }
 
 .settings-card {
+  max-height: 100%;
+  overflow-y: auto;
   gap: 16px;
 }
 

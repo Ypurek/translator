@@ -138,7 +138,7 @@ Abbreviation definitions used in this document:
 - **FR-40:** The Service Worker (`sw.js`) must cache only static app files (HTML, CSS, JS, icons, and manifest) with a versioned cache name. It must NEVER cache `POST` requests to the backend.
 - **FR-41:** The frontend must set `viewport-fit=cover` and apply `env(safe-area-inset-*)` margins for Android display cutouts and navigation bars.
 - **FR-42:** While a request is active, the frontend must show a progress indicator and disable buttons to prevent duplicate requests.
-- **FR-43:** After each new message, the frontend must scroll the chat view to the latest message.
+- **FR-43:** After each new message, the frontend must scroll the chat view so that the latest request and its response are visible, also when the on-screen keyboard is open. If the response is too long, the view must show its beginning.
 - **FR-44:** If the device is offline, the frontend must show a clear error message in Ukrainian.
 - **FR-45:** The frontend must cancel any request that runs longer than `35` seconds (`AbortController`).
 
@@ -154,13 +154,26 @@ Abbreviation definitions used in this document:
 - **FR-53:** Text and message bubbles must keep clear contrast on each available background theme.
 - **FR-54 (Send button):** Inside the settings menu, the user can show the `"Надіслати"` button (play triangle icon) next to the text input. The button is hidden by default. The frontend must save the selection in `localStorage` under the key `ua_es_send_button`.
 
+### 3.9. Noun Gender and Article
+
+- **FR-55:** If the Spanish text (translation or input) is a single noun, the chat must show its definite article (`el` / `la`, plural `los` / `las`) and its gender in Ukrainian. The article must have a color for the gender. If a noun has both genders, the chat must show `el/la`.
+- **FR-56:** If the user enters a noun in Spanish, the frontend must update the original user message with the correct article and gender. This rule also applies if the user enters no article or a wrong article (`el niña` becomes `la niña`).
+- **FR-57:** The chat must show the grammatical gender. For example, `el agua` is feminine. For a noun, `lastSpanishText` is the word without the article.
+
+### 3.10. Verb Conjugation (`conjugate`)
+
+- **FR-58:** If the Spanish text (translation or input) is a single verb in any form, the chat must show a conjugation icon button next to it.
+- **FR-59:** The button must open a menu of tenses: *Presente de indicativo*, *Pretérito indefinido*, *Pretérito imperfecto*, *Futuro simple*, *Subjuntivo* (*presente* and *pasado* together), and *Imperativo* (*afirmativo* and *negativo* together).
+- **FR-60:** When the user selects a tense, the frontend must add a table to the chat. Each row shows the person, the Spanish form, and the Ukrainian translation. The table must not show forms that do not exist (impersonal verbs).
+- **FR-61:** Inside the settings menu, the user can select the tenses for the menu. All tenses are selected by default. The frontend must save the selection in `localStorage` under the key `ua_es_tenses`. If no tense is selected, the frontend must hide the conjugation icon.
+
 ---
 
 ## 4. Layout
 
 ```text
 +------------------------------------+
-|  UA <-> ES (Andalucia) [⚙][dustpan]|  <- Top header (settings and clear)
+|  [app icon]            [⚙][dustpan]|  <- Top header (settings and clear)
 +------------------------------------+
 |  Chat history (scrollable)         |
 |  [User message]                    |
@@ -168,7 +181,7 @@ Abbreviation definitions used in this document:
 |  [Explanation in Ukrainian]        |
 |  [Example sentence in Spanish]     |
 +------------------------------------+
-|  (optional word selector panel)    |  <- Shown for "Приклад" on phrases
+|  (optional word selector panel)    |  <- "Приклад" on phrases, or verb tenses
 |  [Пояснити]  [Приклад]             |  <- Actions for lastSpanishText
 |  [ Input text...            ] [▶]  |  <- Text input and optional send button
 +------------------------------------+
@@ -204,9 +217,14 @@ Response (`200 OK`):
   "translated_text": "Es como hablar con la pared",
   "spanish_text": "Es como hablar con la pared",
   "is_idiom": true,
-  "idiom_note": "Ідіома (переклад не буквальний): означає марність спроб достукатися до когось."
+  "idiom_note": "Ідіома (переклад не буквальний): означає марність спроб достукатися до когось.",
+  "noun": null,
+  "verb": null
 }
 ```
+
+- `noun`: for a single noun, `{"word": "niña", "article": "la", "gender": "f"}` (`gender` is `m`, `f`, or `mf`). In other cases, `null`. For a noun, `spanish_text` is the word without the article, and FR-14 does not apply.
+- `verb`: for a single verb, its infinitive (`"hablar"`). In other cases, `null`.
 
 ### 5.2. `explain`
 
@@ -262,7 +280,35 @@ Response (`200 OK`):
 }
 ```
 
-### 5.4. Error Response
+### 5.4. `conjugate`
+
+The `tense` value must be `presente`, `preterito`, `imperfecto`, `futuro`, `subjuntivo`, or `imperativo`.
+
+Request:
+```json
+{
+  "action": "conjugate",
+  "verb": "hablar",
+  "tense": "presente"
+}
+```
+
+Response (`200 OK`; `subjuntivo` and `imperativo` return two sections):
+```json
+{
+  "action": "conjugate",
+  "verb": "hablar",
+  "tense": "presente",
+  "sections": [
+    {
+      "title": "Presente de indicativo",
+      "forms": [{ "person": "yo", "es": "hablo", "uk": "я говорю" }]
+    }
+  ]
+}
+```
+
+### 5.5. Error Response
 
 ```json
 {
@@ -275,7 +321,7 @@ Response (`200 OK`):
 
 | HTTP status | Error code | Condition |
 | --- | --- | --- |
-| `400` | `INVALID_INPUT` | The input is empty, the input exceeds `MAX_INPUT_LENGTH`, or `action` is invalid |
+| `400` | `INVALID_INPUT` | The input is empty, the input exceeds `MAX_INPUT_LENGTH`, or `action` or `tense` is invalid |
 | `400` | `UNSUPPORTED_LANGUAGE` | The input is not Ukrainian or Spanish |
 | `401` | `UNAUTHORIZED` | `X-App-Token` is absent or does not match `APP_ACCESS_TOKEN` |
 | `429` | `RATE_LIMITED` | The Gemini API quota or request limit is exceeded |
@@ -391,6 +437,8 @@ ua-es-translator/
 - [ ] The settings menu opens from the top header. This menu shows the current password. The user can replace `ua_es_access_token` and keep the chat history.
 - [ ] In the settings menu, the user can select a background theme that saves to `ua_es_theme`. The default theme uses a black-to-blue gradient (dark edges, blue glow slightly below the center).
 - [ ] The `Enter` key sends the text. The `"Надіслати"` button is hidden by default, and the user can show it in the settings menu (`ua_es_send_button`).
+- [ ] A single noun shows its article and gender. For Spanish input, the user message is updated.
+- [ ] A single verb shows a conjugation icon. The menu shows only the tenses selected in the settings menu (`ua_es_tenses`), and a selected tense adds a table of forms.
 - [ ] Android browsers can install the app as a standalone PWA (valid manifest, icons, and Service Worker).
 - [ ] `GEMINI_API_KEY` and `APP_ACCESS_TOKEN` do not appear in the frontend or in Git history.
 - [ ] If you change `GEMINI_MODEL` in the AWS Lambda console, the backend uses the new model with no code deployment.

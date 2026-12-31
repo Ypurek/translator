@@ -126,6 +126,12 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             if len(ctx_text) > max_len:
                 raise ValueError(f"Контекст не може бути довшим за {max_len} символів.")
             result = translator.generate_example(target, ctx_text)
+        elif action == "conjugate":
+            verb = _require_text(payload, "verb", max_len)
+            tense = payload.get("tense")
+            if not isinstance(tense, str) or tense not in translator.TENSES:
+                raise ValueError("Невідомий час дієслова.")
+            result = translator.conjugate_verb(verb, tense)
         else:
             return _error_response(400, "INVALID_INPUT", "Невідома дія запиту.")
     except ValueError as exc:

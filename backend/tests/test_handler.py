@@ -199,6 +199,84 @@ class HandlerTests(unittest.TestCase):
         self.assertIn("<target>\npared\n</target>", patched.call_args[0][1])
         self.assertIn("<context>\nEs como hablar con la pared\n</context>", patched.call_args[0][1])
 
+    def _translate(self, text: str, **fake: object) -> dict:
+        fake_ai = {"supported": True, "is_idiom": False, "idiom_note": "", **fake}
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            res = lambda_function.lambda_handler(_make_event({"action": "translate", "text": text}), None)
+        self.assertEqual(res["statusCode"], 200)
+        return json.loads(res["body"])
+
+    def test_translate_noun_and_verb_details(self) -> None:
+        body = self._translate(
+            "el niña", source_lang="es", translated_text="дівчинка",
+            word_type="noun", spanish_word="niña", article="la", gender="f",
+        )
+        self.assertEqual(body["noun"], {"word": "niña", "article": "la", "gender": "f"})
+        self.assertEqual(body["spanish_text"], "niña")
+        self.assertIsNone(body["verb"])
+
+        body = self._translate(
+            "вода", source_lang="uk", translated_text="el agua",
+            word_type="noun", spanish_word="agua", article="el", gender="f",
+        )
+        self.assertEqual(body["noun"]["gender"], "f")
+
+        # The article wins over a contradictory gender.
+        body = self._translate(
+            "стіна", source_lang="uk", translated_text="pared",
+            word_type="noun", spanish_word="pared", article="la", gender="m",
+        )
+        self.assertEqual(body["noun"]["gender"], "f")
+
+        body = self._translate(
+            "hablé", source_lang="es", translated_text="я говорив",
+            word_type="verb", spanish_word="hablar", article="none", gender="none",
+        )
+        self.assertEqual(body["verb"], "hablar")
+        self.assertIsNone(body["noun"])
+        self.assertEqual(body["spanish_text"], "hablé")
+
+        for word_type, word, article in (("other", "", "none"), ("noun", "niña", "none"), ("verb", " ", "none")):
+            body = self._translate(
+                "x", source_lang="uk", translated_text="x",
+                word_type=word_type, spanish_word=word, article=article, gender="none",
+            )
+            self.assertIsNone(body["noun"])
+            self.assertIsNone(body["verb"])
+
+    def _conjugate(self, tense: object, fake_ai: dict) -> tuple[int, dict]:
+        with mock.patch.object(translator, "_call_gemini", return_value=fake_ai):
+            res = lambda_function.lambda_handler(
+                _make_event({"action": "conjugate", "verb": "hablar", "tense": tense}), None
+            )
+        return res["statusCode"], json.loads(res["body"])
+
+    def test_conjugate_all_tenses(self) -> None:
+        for tense, titles in translator.TENSES.items():
+            persons = translator._conjugation_persons(tense)
+            fake_ai = {key: {p: {"es": f"{key}-{p}", "uk": "х"} for p in persons} for key in titles}
+            schema = translator._conjugate_schema(tense)
+            self.assertEqual(schema["required"], list(titles))
+            status, body = self._conjugate(tense, fake_ai)
+            self.assertEqual(status, 200)
+            self.assertEqual([s["title"] for s in body["sections"]], list(titles.values()))
+            for section in body["sections"]:
+                self.assertEqual([f["person"] for f in section["forms"]], list(persons.values()))
+
+    def test_conjugate_skips_missing_forms_and_rejects_bad_input(self) -> None:
+        empty = {"es": "", "uk": ""}
+        fake_ai = {"presente": {p: empty for p in translator.PERSONS}}
+        self.assertEqual(self._conjugate("presente", fake_ai)[0], 502)
+        self.assertEqual(self._conjugate("presente", {})[0], 502)
+
+        fake_ai["presente"]["el"] = {"es": "llueve", "uk": "дощить"}
+        status, body = self._conjugate("presente", fake_ai)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body["sections"][0]["forms"]), 1)
+
+        for tense in ("pluscuamperfecto", None, ["presente"]):
+            self.assertEqual(self._conjugate(tense, fake_ai)[0], 400)
+
     def test_provider_errors_map_to_http_codes(self) -> None:
         cases = [
             (translator.RateLimitError("429"), 429, "RATE_LIMITED"),
