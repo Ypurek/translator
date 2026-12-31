@@ -74,9 +74,10 @@ Abbreviation definitions used in this document:
 
 - **FR-8:** A user can send text with the `Enter` key. The `Shift+Enter` keys add a new line. The `"Надіслати"` button is hidden by default (see FR-54).
 - **FR-9:** The backend must detect the language of the input text automatically.
-- **FR-10:** If the input text is Ukrainian, the backend must translate it to Spanish (`es-ES`, Andalusia). The output must use standard Spanish spelling, `vosotros` where applicable, and natural southern Spanish expressions. Do not use phonetic spelling.
+- **FR-10:** If the input text is Ukrainian, the backend must translate it to Spanish (`es-ES`, Andalusia). The output must use standard Spanish spelling, `vosotros` where applicable, and the most common neutral words and expressions. Use regional, slang, or rare words only if the input text is regional or slang. Do not use phonetic spelling.
 - **FR-11:** If the input text is Spanish (including Andalusian words and expressions), the backend must translate it to natural Ukrainian.
 - **FR-12:** The backend must translate idioms by actual meaning, not word for word. When the input contains an idiom, the response must set `is_idiom` to `true` and include a short `idiom_note` in Ukrainian. The note states that the expression is an idiom and that the translation is not literal.
+- **FR-12a (Accuracy):** The backend must translate only the text that the user wrote. It must not add intensifiers or details (for example, `"мені шкода"` is `lo siento`, not `lo siento mucho`). The response must contain exactly one translation, the most common one, also for idioms. The `explain` action gives 1–2 synonyms for an idiom.
 - **FR-13:** The response must include `source_lang`, `target_lang`, `translated_text`, `spanish_text`, `is_idiom`, and `idiom_note`.
 - **FR-14:** The `spanish_text` field must always contain the Spanish phrase. For `uk` to `es`, `spanish_text` equals `translated_text`. For `es` to `uk`, `spanish_text` equals `original_text`.
 - **FR-15:** If the input is empty or contains only spaces, the frontend must disable the `"Надіслати"` button and send no request.

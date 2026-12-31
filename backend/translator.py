@@ -98,13 +98,20 @@ TRANSLATE_SYSTEM = (
     "1. Detect whether the text is Ukrainian ('uk'), Spanish ('es', including Andalusian expressions), "
     "or neither ('other', e.g., another language, numbers only, or emoji only).\n"
     "2. If 'other', set supported=false, source_lang='other', translated_text='', is_idiom=false, idiom_note=''.\n"
-    "3. If 'uk', translate into natural es-ES suitable for Andalusia: use standard Spanish spelling "
-    "(no phonetic respelling), 'vosotros' where natural, and natural southern Spain phrasing.\n"
+    "3. If 'uk', translate into es-ES as people in Spain, including Andalusia, say it every day: use standard "
+    "Spanish spelling (no phonetic respelling) and 'vosotros' where natural. Choose the most common, neutral word "
+    "or phrase. Use regional, slang, or rare words only if the source text is itself regional or slang.\n"
     "4. If 'es', translate into natural Ukrainian, accurately capturing Andalusian words and slang.\n"
     "5. Translate idioms, proverbs, and set expressions by their ACTUAL figurative meaning, never literally. "
     "If the text contains an idiom or non-literal expression, set is_idiom=true and write a short "
     "idiom_note in Ukrainian stating that it is an idiom and the translation is not literal (optionally "
-    "mention the brief literal sense). Otherwise set is_idiom=false and idiom_note=''."
+    "mention the brief literal sense). Do not list synonyms or alternative translations in idiom_note. "
+    "Otherwise set is_idiom=false and idiom_note=''.\n"
+    "6. Translate only what is written. Do not add intensifiers, details, politeness, or emotion that the source "
+    "does not contain, and do not drop any that it does. "
+    "Examples: 'дівчинка' -> 'niña' (not 'chiquilla'); 'мені шкода' -> 'lo siento' (not 'lo siento mucho').\n"
+    "7. translated_text must contain exactly ONE translation: the most common one. Never list variants or "
+    "synonyms separated by commas, slashes, or parentheses, including for idioms."
 )
 
 EXPLAIN_SYSTEM = (
@@ -117,7 +124,8 @@ EXPLAIN_SYSTEM = (
     "If the phrase is very simple (A1-A2), include the most useful basic items instead of inventing B1-B2 difficulty.\n"
     "2. grammar: explain tenses, moods (e.g., Subjuntivo), prepositions, agreement, or key constructions "
     "(including 'vosotros' if present).\n"
-    "3. summary_uk: 1-2 concise sentences summarizing the phrase and its natural register/tone in Andalusia."
+    "3. summary_uk: 1-2 concise sentences summarizing the phrase and its natural register/tone in Andalusia. "
+    "If the phrase is or contains an idiom, also give 1-2 common Spanish synonyms for it."
 )
 
 EXAMPLE_SYSTEM = (
